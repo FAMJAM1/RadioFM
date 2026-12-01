@@ -1,6 +1,7 @@
 package dev.famjam.radiofm.neoforge;
 
 import dev.famjam.radiofm.RadioFM;
+import dev.famjam.radiofm.client.RadioConfigSection;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;

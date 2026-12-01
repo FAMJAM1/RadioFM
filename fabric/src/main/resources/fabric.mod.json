@@ -4,6 +4,11 @@
   "version": "${version}",
   "name": "RadioFM",
   "description": "A radio that plays on its own or through Simple Voice Chat or Plasmo Voice",
+  "authors": ["FAMJAM"],
+  "contact": {
+    "sources": "https://github.com/FAMJAM1/RadioFM",
+    "issues": "https://github.com/FAMJAM1/RadioFM/issues"
+  },
   "license": "MIT",
   "icon": "radiofm_logo.png",
   "environment": "*",
@@ -12,6 +17,7 @@
     "client": ["dev.famjam.radiofm.fabric.RadioFMFabricClient"],
     "voicechat": ["dev.famjam.radiofm.voice.svc.RadioVoicechatPlugin"]
   },
+  "mixins": ["radiofm.fabric.mixins.json"],
   "accessWidener": "radiofm.accesswidener",
   "depends": {
     "fabricloader": ">=0.16",

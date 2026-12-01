@@ -23,6 +23,10 @@ neoForge {
     }
 }
 
+// RU: окно настроек есть у обоих загрузчиков, а в чистой игре его нет, поэтому оно вне common
+// US: both loaders have the settings screen and the plain game does not, hence it sits outside common
+sourceSets.main.java.srcDir(project(':common').file('src/configscreen/java'))
+
 configurations {
     shadow
     implementation.extendsFrom shadow
@@ -82,6 +86,20 @@ shadowJar {
     relocate 'org.apache.commons.codec', "dev.famjam.${mod_id}.commons.codec"
     relocate 'org.apache.commons.io', "dev.famjam.${mod_id}.commons.io"
     relocate 'org.apache.commons.logging', "dev.famjam.${mod_id}.commons.logging"
+
+    // RU: другие моды (например WorldEdit) отдают те же пакеты наружу, и два модуля с одним пакетом не грузятся
+    // US: other mods (WorldEdit for one) export the same packages, and two modules with one package fail to load
+    relocate 'org.mozilla', "dev.famjam.${mod_id}.lib.mozilla"
+    relocate 'org.json', "dev.famjam.${mod_id}.lib.json"
+    relocate 'org.jsoup', "dev.famjam.${mod_id}.lib.jsoup"
+    relocate 'org.intellij', "dev.famjam.${mod_id}.lib.intellij"
+    relocate 'org.jetbrains', "dev.famjam.${mod_id}.lib.jetbrains"
+    relocate 'com.fasterxml.jackson', "dev.famjam.${mod_id}.lib.jackson"
+    relocate 'com.grack', "dev.famjam.${mod_id}.lib.grack"
+    relocate 'net.iharder', "dev.famjam.${mod_id}.lib.iharder"
+    // RU: без этого файлы служб (в них имена классов) переносятся не везде и Rhino не находит свой движок
+    // US: without this service files (they hold class names) are not rewritten everywhere and Rhino cannot find its engine
+    mergeServiceFiles()
 
     // RU: старый встроенный YouTube из LavaPlayer тоже умеет входить в аккаунт; играет у нас youtube-source,
     //     а на этот пакет ссылается только AudioSourceManagers.registerRemoteSources, который мы не зовём

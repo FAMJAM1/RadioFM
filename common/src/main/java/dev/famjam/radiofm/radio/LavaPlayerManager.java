@@ -40,6 +40,8 @@ public class LavaPlayerManager {
                 new dev.lavalink.youtube.clients.Web(),
                 new dev.lavalink.youtube.clients.MWeb(),
                 new dev.lavalink.youtube.clients.Android()));
+        // RU: сам ходит только по адресам, которые проверяет SafeUrls | US: it only fetches addresses SafeUrls has checked
+        INSTANCE.registerSourceManager(new SoundCloudHlsSource());
         register(SoundCloudAudioSourceManager.createDefault());
         register(new BandcampAudioSourceManager());
         register(new VimeoAudioSourceManager());

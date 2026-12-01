@@ -18,7 +18,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import dev.famjam.radiofm.platform.Platform;
@@ -73,7 +72,9 @@ public class RadioEvents {
     }
 
     private static void toggleBlockRadio(ServerPlayer player, ServerLevel level, BlockPos pos, RadioStation station) {
-        boolean turningOn = !station.on();
+        // RU: не только по отметке: после перезахода в мир она остаётся, а радио уже не играет
+        // US: not by the mark alone: after rejoining the world it stays set while the radio no longer plays
+        boolean turningOn = !station.on() || RadioManager.get().getBlockStream(station.id()).isEmpty();
 
         // RU: причины отказа разбираем здесь, applyBlockState на все отвечает false
         // US: reasons are told apart here, applyBlockState answers false to all of them
@@ -87,7 +88,7 @@ public class RadioEvents {
             }
         }
 
-        RadioStation updated = station.toggled();
+        RadioStation updated = station.withOn(turningOn);
         boolean playing = applyBlockState(level, pos, updated, player.getUUID());
 
         level.playSound(null, pos, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 1F, 1F);
@@ -159,29 +160,10 @@ public class RadioEvents {
         }
     }
 
+    /** RU: только головы 1.0.0: радио-блок сам кладёт станцию на предмет | US: 1.0.0 heads only: the radio block puts the station on the item itself */
     public static void onBlockDrops(BlockEntity blockEntity, List<ItemEntity> drops) {
-        Optional<RadioStation> legacy = LegacyHeads.readPlaced(blockEntity);
-        if (legacy.isPresent()) {
-            drops.stream().findFirst()
-                    .ifPresent(itemEntity -> itemEntity.setItem(LegacyHeads.toItem(legacy.get())));
-            return;
-        }
-        Optional<RadioStation> station = PlacedRadios.read(blockEntity);
-        if (station.isEmpty()) {
-            return;
-        }
-        RadioManager.get().forget(station.get().id());
-
-        // RU: выпавший предмет без настроек | US: the dropped item carries no settings
-        for (ItemEntity itemEntity : drops) {
-            ItemStack stack = itemEntity.getItem();
-            if (stack.isEmpty()) {
-                continue;
-            }
-            RadioItem.write(stack, station.get().withOn(false));
-            itemEntity.setItem(stack);
-            return;
-        }
+        LegacyHeads.readPlaced(blockEntity).ifPresent(legacy -> drops.stream().findFirst()
+                .ifPresent(itemEntity -> itemEntity.setItem(LegacyHeads.toItem(legacy))));
     }
 
     /** @return RU: true - открыли окно, предмет не использовать | US: true when the screen was opened and the item must not be used */

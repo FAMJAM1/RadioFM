@@ -1,11 +1,23 @@
-// RU: заготовка, в settings.gradle ещё не подключена: Fabric-часть в работе
-// US: a scaffold, not wired into settings.gradle yet: the Fabric part is in progress
 plugins {
     id 'fabric-loom'
+    id 'com.gradleup.shadow'
 }
 
 base.archivesName = archives_base_name
 version = "${mod_base_version}+${minecraft_version}.fabric"
+
+sourceSets.main.java.srcDir(project(':common').file('src/configscreen/java'))
+
+configurations {
+    shadow
+    implementation.extendsFrom shadow
+    commonJava {
+        canBeResolved = true
+    }
+    commonResources {
+        canBeResolved = true
+    }
+}
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
@@ -13,8 +25,82 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
     modImplementation "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forgeconfigapiport_version}"
+
+    commonJava project(path: ':common', configuration: 'commonJava')
+    commonResources project(path: ':common', configuration: 'commonResources')
+
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
+    compileOnly "su.plo.voice.api:server:${plasmovoice_api_version}"
+    compileOnly "su.plo.slib:api-server:${plasmo_slib_version}"
+
+    shadow("dev.arbjerg:lavaplayer:${lavaplayer_version}") {
+        exclude group: 'org.apache.httpcomponents', module: 'httpclient'
+    }
+    shadow project(':youtube-patch')
+    shadow "org.apache.httpcomponents:httpclient:${httpclient_version}"
 }
 
 loom {
     accessWidenerPath = file('src/main/resources/radiofm.accesswidener')
+    mixin {
+        defaultRefmapName = 'radiofm.refmap.json'
+    }
+    runs {
+        client {
+            runDir '../run-fabric'
+        }
+    }
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn(configurations.commonJava)
+    source(configurations.commonJava)
+}
+
+processResources {
+    dependsOn(configurations.commonResources)
+    from(configurations.commonResources) {
+        // RU: на Fabric вместо него radiofm.accesswidener | US: Fabric uses radiofm.accesswidener instead
+        exclude 'META-INF/accesstransformer.cfg'
+    }
+    inputs.property('version', mod_base_version)
+    filteringCharset 'UTF-8'
+    filesMatching('fabric.mod.json') {
+        expand version: mod_base_version
+    }
+}
+
+// RU: классы игры переименовывает remapJar, поэтому на вход ему идёт уже собранный со всеми библиотеками jar
+// US: remapJar renames the game's classes, so it takes the jar already built with all the libraries
+shadowJar {
+    configurations = [project.configurations.shadow]
+    archiveClassifier = 'dev-shadow'
+
+    relocate 'org.apache.http', "dev.famjam.${mod_id}.apache.http"
+    relocate 'org.slf4j', "dev.famjam.${mod_id}.slf4j"
+    relocate 'org.apache.commons.codec', "dev.famjam.${mod_id}.commons.codec"
+    relocate 'org.apache.commons.io', "dev.famjam.${mod_id}.commons.io"
+    relocate 'org.apache.commons.logging', "dev.famjam.${mod_id}.commons.logging"
+
+    // RU: другие моды (например WorldEdit) отдают те же пакеты наружу, и два модуля с одним пакетом не грузятся
+    // US: other mods (WorldEdit for one) export the same packages, and two modules with one package fail to load
+    relocate 'org.mozilla', "dev.famjam.${mod_id}.lib.mozilla"
+    relocate 'org.json', "dev.famjam.${mod_id}.lib.json"
+    relocate 'org.jsoup', "dev.famjam.${mod_id}.lib.jsoup"
+    relocate 'org.intellij', "dev.famjam.${mod_id}.lib.intellij"
+    relocate 'org.jetbrains', "dev.famjam.${mod_id}.lib.jetbrains"
+    relocate 'com.fasterxml.jackson', "dev.famjam.${mod_id}.lib.jackson"
+    relocate 'com.grack', "dev.famjam.${mod_id}.lib.grack"
+    relocate 'net.iharder', "dev.famjam.${mod_id}.lib.iharder"
+    // RU: без этого файлы служб (в них имена классов) переносятся не везде и Rhino не находит свой движок
+    // US: without this service files (they hold class names) are not rewritten everywhere and Rhino cannot find its engine
+    mergeServiceFiles()
+
+    exclude 'com/sedmelluq/discord/lavaplayer/source/youtube/**'
+}
+
+remapJar {
+    dependsOn shadowJar
+    inputFile = shadowJar.archiveFile
+    archiveClassifier = ''
 }

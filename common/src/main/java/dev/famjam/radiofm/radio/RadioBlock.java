@@ -18,8 +18,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+
+import java.util.List;
 
 /**
  * RU: свой блок, а не голова игрока: скин головы грузится из сети и зависит от того,
@@ -147,5 +151,38 @@ public class RadioBlock extends BaseEntityBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new RadioBlockEntity(pos, state);
+    }
+
+    /**
+     * RU: выпавший предмет без настроек: станция переезжает на него здесь, это одинаково на обоих загрузчиках
+     * US: the dropped item carries no settings: the station moves onto it here, the same on both loaders
+     */
+    @Override
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        List<ItemStack> drops = super.getDrops(state, params);
+        PlacedRadios.read(params.getOptionalParameter(LootContextParams.BLOCK_ENTITY)).ifPresent(station -> {
+            for (ItemStack stack : drops) {
+                if (!stack.isEmpty()) {
+                    RadioItem.write(stack, station.withOn(false));
+                    return;
+                }
+            }
+        });
+        return drops;
+    }
+
+    /**
+     * RU: сюда приходят и кирка, и взрыв, и команда: блока больше нет, радио надо снять. Смена поворота
+     *     тот же блок, поэтому не считается
+     * US: the pickaxe, an explosion and a command all arrive here: the block is gone and the radio has to go.
+     *     A rotation change is the same block, so it does not count
+     */
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!level.isClientSide() && !state.is(newState.getBlock())) {
+            PlacedRadios.read(level.getBlockEntity(pos))
+                    .ifPresent(station -> RadioManager.get().forget(station.id()));
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 }

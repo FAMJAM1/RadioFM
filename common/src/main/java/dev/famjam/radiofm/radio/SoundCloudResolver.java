@@ -11,6 +11,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -39,7 +41,8 @@ public class SoundCloudResolver {
         return host.equals("soundcloud.com") || host.endsWith(".soundcloud.com");
     }
 
-    public record Resolved(String url, String title, String author) {
+    /** RU: url - прямой mp3; если его нет, hlsPlaylists - варианты HLS | US: url is a direct mp3; without one, hlsPlaylists holds the HLS variants */
+    public record Resolved(String url, List<String> hlsPlaylists, String title, String author, long durationMs) {
     }
 
     public static Resolved resolve(String soundcloudUrl) throws Exception {
@@ -58,6 +61,8 @@ public class SoundCloudResolver {
         String progressiveUrl = null;
         String title = null;
         String author = null;
+        long durationMs = 0;
+        List<String> hlsUrls = new ArrayList<>();
 
         for (int i = 0; i < hydration.size(); i++) {
             JsonObject item = hydration.get(i).getAsJsonObject();
@@ -65,6 +70,7 @@ public class SoundCloudResolver {
 
             JsonObject data = item.getAsJsonObject("data");
             title = text(data, "title");
+            durationMs = data.has("duration") ? data.get("duration").getAsLong() : 0;
             if (data.has("user") && data.get("user").isJsonObject()) {
                 author = text(data.getAsJsonObject("user"), "username");
             }
@@ -80,18 +86,34 @@ public class SoundCloudResolver {
                     progressiveUrl = t.get("url").getAsString();
                     break;
                 }
+                // RU: audio/mpegurl при проверке отвечал 404 | US: audio/mpegurl answered 404 when tried
+                if ("hls".equals(format.get("protocol").getAsString())
+                        && format.get("mime_type").getAsString().startsWith("audio/mp4")) {
+                    hlsUrls.add(t.get("url").getAsString());
+                }
             }
             break;
         }
 
-        if (progressiveUrl == null) throw new Exception("SoundCloud: no progressive MP3 transcoding found");
+        if (progressiveUrl == null) {
+            if (hlsUrls.isEmpty()) throw new Exception("SoundCloud: no playable transcoding found");
+            List<String> playlists = new ArrayList<>();
+            for (String hlsUrl : hlsUrls) {
+                playlists.add(streamUrl(hlsUrl, clientId));
+            }
+            RadioFM.LOGGER.info("SoundCloud: resolved to HLS, {} variants", playlists.size());
+            return new Resolved(null, playlists, title, author, durationMs);
+        }
 
-        String streamJson = get(progressiveUrl + "?client_id=" + clientId);
-        JsonObject streamObj = JsonParser.parseString(streamJson).getAsJsonObject();
-        String mp3Url = streamObj.get("url").getAsString();
+        String mp3Url = streamUrl(progressiveUrl, clientId);
 
         RadioFM.LOGGER.info("SoundCloud: resolved to {}", mp3Url.substring(0, Math.min(80, mp3Url.length())));
-        return new Resolved(mp3Url, title, author);
+        return new Resolved(mp3Url, List.of(), title, author, durationMs);
+    }
+
+    private static String streamUrl(String transcodingUrl, String clientId) throws Exception {
+        String streamJson = get(transcodingUrl + "?client_id=" + clientId);
+        return JsonParser.parseString(streamJson).getAsJsonObject().get("url").getAsString();
     }
 
     private static String text(JsonObject object, String key) {

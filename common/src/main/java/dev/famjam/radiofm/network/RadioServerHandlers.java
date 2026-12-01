@@ -9,6 +9,7 @@ import dev.famjam.radiofm.radio.RadioItem;
 import dev.famjam.radiofm.radio.RadioManager;
 import dev.famjam.radiofm.radio.RadioStation;
 import dev.famjam.radiofm.radio.RadioStream;
+import dev.famjam.radiofm.radio.TrackLinks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -178,7 +179,7 @@ public final class RadioServerHandlers {
         }
 
         List<String> tracks = packet.urls().stream()
-                .map(String::trim)
+                .map(TrackLinks::extract)
                 .filter(url -> !url.isEmpty())
                 .toList();
 

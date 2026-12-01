@@ -1,4 +1,4 @@
-package dev.famjam.radiofm.neoforge;
+package dev.famjam.radiofm.client;
 
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import net.minecraft.client.gui.components.Button;

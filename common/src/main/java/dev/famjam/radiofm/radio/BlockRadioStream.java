@@ -94,7 +94,9 @@ public class BlockRadioStream extends RadioStream {
         lastValidityCheck = now;
 
         level.getServer().execute(() -> {
-            if (RadioManager.isRadioAt(level, position, getId())) {
+            // RU: выгруженный чанк - не снятый блок: ушедший из измерения игрок иначе глушил бы радио
+            // US: an unloaded chunk is not a removed block: a player leaving the dimension would otherwise silence the radio
+            if (!level.isLoaded(position) || RadioManager.isRadioAt(level, position, getId())) {
                 return;
             }
             RadioFM.LOGGER.info("Radio {} is gone from {}, stopping it", getId(), position);

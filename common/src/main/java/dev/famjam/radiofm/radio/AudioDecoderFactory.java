@@ -7,8 +7,14 @@ public class AudioDecoderFactory {
 
         if (SoundCloudResolver.isSoundCloud(url)) {
             SoundCloudResolver.Resolved resolved = SoundCloudResolver.resolve(url);
-            SafeUrls.ensureAllowed(resolved.url()); // RU: адрес новый, тоже чужой | US: a new address, also untrusted
-            LavaPlayerAudioDecoder decoder = new LavaPlayerAudioDecoder(resolved.url());
+            String source;
+            if (resolved.url() != null) {
+                SafeUrls.ensureAllowed(resolved.url()); // RU: адрес новый, тоже чужой | US: a new address, also untrusted
+                source = resolved.url();
+            } else {
+                source = SoundCloudHlsSource.prepare(resolved.hlsPlaylists(), resolved.title(), resolved.author(), resolved.durationMs());
+            }
+            LavaPlayerAudioDecoder decoder = new LavaPlayerAudioDecoder(source);
             decoder.setFallbackInfo(resolved.title(), resolved.author());
             return decoder;
         }
